@@ -6,7 +6,8 @@ import { ReportCard } from './components/ReportCard';
 import { StatsCards } from './components/StatsCards';
 import { ResultTable } from './components/ResultTable';
 import { LogPanel } from './components/LogPanel';
-import { VersionBadge } from './components/VersionBadge';
+import { ReleaseNotesModal } from './components/ReleaseNotesModal';
+import { APP_VERSION } from '../../shared/version';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -54,10 +55,15 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ProcessResponse | null>(null);
+  const [releaseNotesOpen, setReleaseNotesOpen] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
   }, [dark]);
+
+  useEffect(() => {
+    document.title = `EPUB Auto-Fixer v${APP_VERSION}`;
+  }, []);
 
   const canSubmit = Boolean(epubFile && (reportFile || reportText.trim()));
 
@@ -104,7 +110,6 @@ export function App() {
             <div>
               <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight flex items-center gap-2">
                 EPUB Auto-Fixer
-                <VersionBadge />
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Kesin Editör Hatalarını Güvenli Otomatik Düzeltme
@@ -112,16 +117,31 @@ export function App() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setDark(!dark)}
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            title="Tema Değiştir"
-          >
-            {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setReleaseNotesOpen(true)}
+              title="Sürüm notlarını göster"
+              className="inline-flex items-center rounded-full border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 px-3 py-1 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors"
+            >
+              v{APP_VERSION}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDark(!dark)}
+              className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              title="Tema Değiştir"
+            >
+              {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
         </div>
       </header>
+
+      <ReleaseNotesModal
+        isOpen={releaseNotesOpen}
+        onClose={() => setReleaseNotesOpen(false)}
+      />
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

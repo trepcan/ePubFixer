@@ -8,6 +8,7 @@ import cors from 'cors';
 import multer from 'multer';
 import dotenv from 'dotenv';
 import { MAX_UPLOAD_BYTES, processEpub } from './epubProcessor.js';
+import { APP_VERSION } from '../../shared/version.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
@@ -47,7 +48,7 @@ export function createApp() {
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    res.json({ ok: true, status: 'ok', version: APP_VERSION });
   });
 
   app.post(

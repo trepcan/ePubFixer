@@ -1,11 +1,14 @@
 {
   "name": "epub-fixer",
-  "version": "2.2.0",
+  "version": "2.3.1",
   "private": true,
   "scripts": {
     "dev": "concurrently -n SERVER,CLIENT -c cyan,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "test": "npm --prefix server test",
-    "build": "npm --prefix server run build && npm --prefix client run build"
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "bump:patch": "node scripts/bump-version.mjs patch",
+    "bump:minor": "node scripts/bump-version.mjs minor",
+    "bump:major": "node scripts/bump-version.mjs major"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

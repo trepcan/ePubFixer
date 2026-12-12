@@ -9,6 +9,7 @@ import { XMLValidator } from 'fast-xml-parser';
 import { processEpub, validateZipSignature } from '../epubProcessor.js';
 import { createApp } from '../index.js';
 import type { ProcessResponse } from '../../../shared/types.js';
+import { APP_VERSION } from '../../../shared/version.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixtureReportPath = path.resolve(
@@ -108,7 +109,28 @@ function readFirstZipEntryInfo(buf: Buffer): {
   return { filename, compressionMethod };
 }
 
-describe('EPUB Auto-Fixer v2.2 E2E', () => {
+describe('EPUB Auto-Fixer v2.3 E2E', () => {
+  it('reports the service status and centralized application version', async () => {
+    const app = createApp();
+    const server = await new Promise<http.Server>((resolve) => {
+      const s = app.listen(0, () => resolve(s));
+    });
+
+    try {
+      const addr = server.address() as { port: number };
+      const res = await fetch(`http://localhost:${addr.port}/api/health`);
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        ok: true,
+        status: 'ok',
+        version: APP_VERSION,
+      });
+    } finally {
+      server.close();
+    }
+  });
+
   it('processes sample EPUB + report, preserves mimetype STORE, handles Replace-All-forbidden, <em> fallback, and idempotence', async () => {
     const epubBuffer = await createSampleEpub();
     const reportText = fs.readFileSync(fixtureReportPath, 'utf8');
