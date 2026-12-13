@@ -53,6 +53,8 @@ Her nesnel hata için şu alanları artan numaralarla kullan:
 **Önerilen Düzeltme:** Tek hamlede güvenle uygulanabilecek birebir düzeltme
 **Açıklama:** Kısa, nesnel gerekçe
 
+- \`Mevcut Hali\` ve \`Önerilen Düzeltme\` değerlerini ters tırnak (\`...\`) veya ekstra tırnak içine ALMA; metni doğrudan düz metin olarak yaz.
+
 \`Mevcut Hali\` alanına tek başına bağlamsız bir kelime (\`dahil\`, \`resmi\`, \`sana.\`) YAZMA; yanlış eşleşmeyi önlemek için hatayı çevreleyen en az 2-4 kelimelik benzersiz bir öbek yaz (Örn: \`BCI’ın dahil edilmesi\` veya \`tavsiye vereyim sana.\`).
 
 **Özel Durum Kuralları:**

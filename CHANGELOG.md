@@ -1,5 +1,10 @@
 # Değişiklik Günlüğü
 
+## v3.1.1 - 2026-12-13: Rapor Değerlerinde Tırnak Temizliği
+
+- **Düzeltme:** Rapor ayrıştırıcısı, mevcut/önerilen metinlerin ve dosya adlarının çevresindeki eşleşen backtick/alıntı sarmalayıcılarını temizler; tek taraflı editoryal tırnakları korur.
+- **İyileştirme:** Başeditör promptu, rapor değerlerinin ekstra tırnak veya backtick olmadan düz metin verilmesini açıkça ister.
+
 ## v3.1.0 - 2026-12-13: Editör Raporu İlerlemesi ve Toplu Dışa Aktarım
 
 - **Yeni Özellik:** Rapor uygulama sırasında canlı süre ve hareketli ilerleme paneli gösterilir; birden fazla `.md`/`.txt` raporu doğal dosya sırasıyla birleştirilebilir.

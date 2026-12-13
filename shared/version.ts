@@ -12,10 +12,19 @@ export interface ReleaseNote {
   changes: ReleaseChange[];
 }
 
-export const APP_VERSION = "3.1.0";
+export const APP_VERSION = "3.1.1";
 export const RELEASE_DATE = "2026-12-13";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '3.1.1',
+    date: RELEASE_DATE,
+    title: 'Rapor Değerlerinde Tırnak Temizliği',
+    changes: [
+      { type: 'fix', text: 'Rapor ayrıştırıcısı, mevcut/önerilen metinlerin ve dosya adlarının çevresindeki eşleşen backtick/alıntı sarmalayıcılarını temizler; tek taraflı editoryal tırnakları korur.' },
+      { type: 'perf', text: 'Başeditör promptu, rapor değerlerinin ekstra tırnak veya backtick olmadan düz metin verilmesini açıkça ister.' },
+    ],
+  },
   {
     version: '3.1.0',
     date: RELEASE_DATE,

@@ -1,5 +1,6 @@
 import type { CheerioAPI } from 'cheerio';
 import type { AnyNode, Element, Text } from 'domhandler';
+import { stripWrapperTicks } from './reportParser.js';
 
 export interface MatchResult {
   matched: boolean;
@@ -326,7 +327,11 @@ export interface SpineDoc {
 function findTargetDoc(spineDocs: SpineDoc[], context: string): SpineDoc | undefined {
   const fileNames = Array.from(
     context.matchAll(new RegExp(XHTML_FILE_REFERENCE_SOURCE, 'giu')),
-    ([fileName]) => fileName.replace(/\\/g, '/').replace(/^\.?\//, '').toLowerCase()
+    ([fileName]) =>
+      stripWrapperTicks(fileName)
+        .replace(/\\/g, '/')
+        .replace(/^\.?\//, '')
+        .toLowerCase()
   );
 
   for (const fileName of fileNames) {

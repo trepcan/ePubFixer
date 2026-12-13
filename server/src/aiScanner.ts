@@ -699,9 +699,12 @@ export async function scanEpubWithGemini(
 
   const groups = groupSections(sections);
   const customPrompt = options.customPrompt?.trim();
-  const systemPrompt = customPrompt
+  const basePrompt = customPrompt
     ? `${DEFAULT_EDITORIAL_PROMPT}\n\nEk kullanıcı yönlendirmesi (üstteki rapor biçimini ve nesnellik kurallarını değiştirme):\n${customPrompt}`
     : DEFAULT_EDITORIAL_PROMPT;
+  const systemPrompt =
+    `${basePrompt}\n\n` +
+    'Mevcut Hali ve Önerilen Düzeltme değerlerini ters tırnak (`) veya ekstra tırnak içine ALMA; metni doğrudan düz metin olarak yaz.';
   const reports = new Array<string>(groups.length);
   const usedModels = new Set<string>();
   const concurrency = Math.min(MAX_CONCURRENT_REQUESTS, groups.length);

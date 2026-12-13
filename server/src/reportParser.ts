@@ -8,6 +8,31 @@ type FieldKey =
   | 'onerilenDuzeltme'
   | 'aciklama';
 
+const WRAPPER_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  ['`', '`'],
+  ["'", "'"],
+  ['"', '"'],
+  ['“', '”'],
+  ['‘', '’'],
+  ['«', '»'],
+  ['‹', '›'],
+];
+
+export function stripWrapperTicks(text: string): string {
+  let cleaned = text.trim();
+  while (cleaned.length >= 2) {
+    const wrapper = WRAPPER_PAIRS.find(
+      ([opening, closing]) =>
+        cleaned.startsWith(opening) && cleaned.endsWith(closing)
+    );
+    if (!wrapper) break;
+    cleaned = cleaned
+      .slice(wrapper[0].length, cleaned.length - wrapper[1].length)
+      .trim();
+  }
+  return cleaned;
+}
+
 const FIELD_MAP: Record<string, FieldKey> = {
   'hata no': 'hataNo',
   'hata numarası': 'hataNo',
@@ -189,9 +214,9 @@ function parseStandardChunk(
   }
 
   const hataNo = (fields.hataNo ?? '').trim();
-  const mevcutHali = fields.mevcutHali ?? '';
-  const onerilenDuzeltme = fields.onerilenDuzeltme ?? '';
-  const bulunduguYer = fields.bulunduguYer ?? '';
+  const mevcutHali = stripWrapperTicks(fields.mevcutHali ?? '');
+  const onerilenDuzeltme = stripWrapperTicks(fields.onerilenDuzeltme ?? '');
+  const bulunduguYer = stripWrapperTicks(fields.bulunduguYer ?? '');
   const hataTuru = (fields.hataTuru ?? '').trim() || 'Genel';
   const aciklama = fields.aciklama ?? '';
 

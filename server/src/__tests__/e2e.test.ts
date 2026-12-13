@@ -7,6 +7,7 @@ import JSZip from 'jszip';
 import * as cheerio from 'cheerio';
 import { XMLValidator } from 'fast-xml-parser';
 import { processEpub, validateZipSignature } from '../epubProcessor.js';
+import { parseReport, stripWrapperTicks } from '../reportParser.js';
 import { scanEpubWithGemini } from '../aiScanner.js';
 import { createApp } from '../index.js';
 import type { ProcessResponse } from '../../../shared/types.js';
@@ -305,6 +306,58 @@ describe('EPUB Auto-Fixer E2E', () => {
     expect($chapterOne('p').eq(1).text()).toContain('biran duraksadı');
     expect($chapterOne('p').eq(2).text()).toContain('bir an önce');
     expect(chapterTwo).toContain('Madeleine&#8217;');
+  });
+
+  it('strips wrapped inline-code values and matches them in the EPUB', async () => {
+    const reportText = `# Editör Raporu – XHTML Metin İncelemesi
+
+**Hata No:** 1
+**Hata Türü:** Yazım
+**Bulunduğu Yer:** \`OEBPS/bolum1.xhtml\`, "Kitabın giriş bölümünde herşey yolundaydı ve hava açıktı."
+**Mevcut Hali:** \`herşey\`
+**Önerilen Düzeltme:** \`her şey\`
+**Açıklama:** Sözcük ayrı yazılmalıdır.`;
+    const [parsedItem] = parseReport(reportText);
+
+    expect(parsedItem).toMatchObject({
+      bulunduguYer:
+        '`OEBPS/bolum1.xhtml`, "Kitabın giriş bölümünde herşey yolundaydı ve hava açıktı."',
+      mevcutHali: 'herşey',
+      onerilenDuzeltme: 'her şey',
+    });
+
+    const result = await processEpub({
+      epubBuffer: await createSampleEpub(),
+      epubFilename: 'ornek.epub',
+      reportText,
+      dryRun: false,
+    });
+    expect(result.response.stats.duzeltilen).toBe(1);
+    expect(result.response.stats.bulunamadi).toBe(0);
+
+    const output = await JSZip.loadAsync(result.outputBuffer!);
+    const chapter = await output.file('OEBPS/bolum1.xhtml')!.async('string');
+    expect(chapter).toContain('Kitabın giriş bölümünde her şey yolundaydı');
+  });
+
+  it('preserves one-sided editorial quotation marks in report values', () => {
+    const reportText = `# Editör Raporu – XHTML Metin İncelemesi
+
+**Hata No:** 1
+**Hata Türü:** Noktalama
+**Bulunduğu Yer:** Bölüm başı
+**Mevcut Hali:** “Son nefesine kadar
+**Önerilen Düzeltme:** değil”.
+**Açıklama:** Tırnak işaretlerinin yönü korunmalıdır.`;
+    const [item] = parseReport(reportText);
+
+    expect(item.mevcutHali).toBe('“Son nefesine kadar');
+    expect(item.onerilenDuzeltme).toBe('değil”.');
+    expect(stripWrapperTicks('`Ahlak ikilemler`')).toBe('Ahlak ikilemler');
+    expect(stripWrapperTicks("'Ahlak ikilemler'")).toBe('Ahlak ikilemler');
+    expect(stripWrapperTicks('"Ahlak ikilemler"')).toBe('Ahlak ikilemler');
+    expect(stripWrapperTicks('“Son nefesine kadar')).toBe('“Son nefesine kadar');
+    expect(stripWrapperTicks('değil”.')).toBe('değil”.');
   });
 
   it('rejects zip-bombs and files exceeding 100 MB', async () => {
