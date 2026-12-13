@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
+import { Download } from 'lucide-react';
 import { ProcessResultItem } from '../../../shared/types';
 import { DiffCell } from './DiffCell';
+import { buildUnfixedChecklist, downloadMarkdown } from '../utils/resultExports';
 
 interface ResultTableProps {
   items: ProcessResultItem[];
 }
 
-type TabKey = 'all' | 'fixed' | 'skipped' | 'notfound';
+type TabKey = 'all' | 'fixed' | 'skipped' | 'notfound' | 'unfixed';
 
 export const ResultTable: React.FC<ResultTableProps> = ({ items }) => {
   const [tab, setTab] = useState<TabKey>('all');
@@ -21,6 +23,8 @@ export const ResultTable: React.FC<ResultTableProps> = ({ items }) => {
         return items.filter(
           (i) => i.durum === 'Bulunamadı' || i.durum === 'Atlandı - Parse Hatası'
         );
+      case 'unfixed':
+        return items.filter((i) => i.durum !== 'Düzeltilen');
       default:
         return items;
     }
@@ -41,6 +45,7 @@ export const ResultTable: React.FC<ResultTableProps> = ({ items }) => {
     { key: 'fixed', label: 'Düzeltilenler' },
     { key: 'skipped', label: 'Atlananlar' },
     { key: 'notfound', label: 'Bulunamayanlar' },
+    { key: 'unfixed', label: 'Düzeltilmeyenler' },
   ];
 
   return (
@@ -66,6 +71,27 @@ export const ResultTable: React.FC<ResultTableProps> = ({ items }) => {
           ))}
         </div>
       </div>
+
+      {tab === 'unfixed' && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-amber-50/60 px-6 py-3 dark:border-slate-800 dark:bg-amber-950/20">
+          <p className="text-sm text-slate-600 dark:text-slate-300">
+            Elle düzenleme gerektiren maddeler dosya adına göre gruplandı.
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              downloadMarkdown(
+                buildUnfixedChecklist(items),
+                'duzeltilmeyenler-kontrol-listesi.md'
+              )
+            }
+            className="inline-flex items-center gap-2 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-medium text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-amber-950/60"
+          >
+            <Download className="h-4 w-4" />
+            Düzeltilmeyenleri İndir (.md)
+          </button>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">

@@ -45,4 +45,16 @@ export interface ProcessResponse {
   items: ProcessResultItem[];
   log: string[];
   downloadUrl?: string;
+  generatedReportMarkdown?: string;
+  durationMs?: number;
+  aiModels?: string[];
+  thinkingLevel?: 'low' | 'medium' | 'high';
+}
+
+export type GeminiModelCategory = 'fast' | 'pro' | 'other';
+
+export interface GeminiModelOption {
+  id: string;
+  displayName: string;
+  category: GeminiModelCategory;
 }

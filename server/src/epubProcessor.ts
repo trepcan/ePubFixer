@@ -163,6 +163,46 @@ function resolveSpinePaths(buffers: Map<string, Buffer>): string[] {
   return spinePaths;
 }
 
+export interface SpineSection {
+  path: string;
+  text: string;
+}
+
+export async function extractSpineSections(
+  epubBuffer: Buffer
+): Promise<SpineSection[]> {
+  validateZipSignature(epubBuffer);
+  const { buffers } = await readZipWithBombCheck(epubBuffer);
+
+  return resolveSpinePaths(buffers).map((spinePath) => {
+    const rawXml = preprocessXmlEntities(buffers.get(spinePath)!.toString('utf8'));
+    const $ = cheerio.load(rawXml, { xml: { xmlMode: true } });
+    $('head, script, style, noscript, svg').remove();
+
+    $('p, div, h1, h2, h3, h4, h5, h6, li, blockquote, section, article, br').each(
+      (_, node) => {
+        const element = $(node);
+        if (element.is('br')) {
+          element.replaceWith('\n');
+        } else {
+          element.prepend('\n');
+          element.append('\n');
+        }
+      }
+    );
+
+    const visibleText = ($('body').length ? $('body').text() : $.root().text())
+      .replace(/\u00a0/g, ' ')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[^\S\n]+/g, ' ')
+      .replace(/ *\n */g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
+    return { path: spinePath, text: visibleText };
+  });
+}
+
 export interface ProcessEpubOptions {
   epubBuffer: Buffer;
   epubFilename?: string;

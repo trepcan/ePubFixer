@@ -1,6 +1,6 @@
 {
   "name": "epub-fixer-server",
-  "version": "2.3.1",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -27,5 +27,13 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^3.0.0"
+  },
+  "pkg": {
+    "assets": [
+      "dist/public/**/*"
+    ],
+    "scripts": [
+      "dist/**/*.js"
+    ]
   }
 }

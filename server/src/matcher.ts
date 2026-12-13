@@ -20,6 +20,9 @@ type NormForm = 'NFC' | 'NFKC';
 
 export const BLOCK_SELECTOR =
   'p, div, li, blockquote, h1, h2, h3, h4, h5, h6, td, th';
+const CONTEXT_BLOCK_SELECTOR = 'p, div, li, h1, h2, h3, h4, h5, h6';
+const XHTML_FILE_REFERENCE_SOURCE =
+  String.raw`(?:[^\s"'<>;,()]+[\\/])*[^\s"'<>;,()]+\.(?:xhtml|html)\b`;
 
 const WIDE_SPACE_RE = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/;
 const ZERO_WIDTH_RE = /[\u200B\u200C\u200D\u2060\uFEFF\u00AD]/;
@@ -119,8 +122,13 @@ export function cleanBulunduguYer(raw: string): string {
 /** `...` / `…` ile bölünmüş bağlam parçaları (sıralı aranır). */
 export function splitContextFragments(raw: string): string[] {
   return cleanBulunduguYer(raw)
+    .replace(new RegExp(XHTML_FILE_REFERENCE_SOURCE, 'giu'), ' ')
     .split(/\.{3}|…/)
-    .map((f) => f.trim())
+    .map((f) =>
+      f
+        .replace(/^[\s,;:()[\]{}"'“”‘’«»]+|[\s,;:()[\]{}"'“”‘’«»]+$/g, '')
+        .trim()
+    )
     .filter((f) => f.length > 0);
 }
 
@@ -178,7 +186,11 @@ export function findNormalizedRange(
   return null;
 }
 
-function countNormalizedOccurrences(haystack: string, needle: string): number {
+function countNormalizedOccurrences(
+  haystack: string,
+  needle: string,
+  within?: Range
+): number {
   for (const form of ['NFC', 'NFKC'] as const) {
     const m = normalizeWithMap(haystack, form);
     const q = normalizeQuery(needle, form);
@@ -188,7 +200,9 @@ function countNormalizedOccurrences(haystack: string, needle: string): number {
     while (true) {
       const idx = m.normalized.indexOf(q, from);
       if (idx === -1) break;
-      count++;
+      const start = m.start[idx];
+      const end = m.end[idx + q.length - 1];
+      if (!within || (start >= within.start && end <= within.end)) count++;
       from = idx + q.length;
     }
     if (count > 0) return count;
@@ -235,19 +249,21 @@ function findContextBlocks(
 ): Array<{ el: Element; context: Range }> {
   if (fragments.length === 0) return [];
   const hits: Array<{ el: Element; context: Range }> = [];
-  const hitSet = new Set<Element>();
-  for (const el of getBlocks($)) {
+  const contextBlocks = $(CONTEXT_BLOCK_SELECTOR).toArray() as Element[];
+  const blocks =
+    contextBlocks.length > 0
+      ? contextBlocks
+      : ($('body').toArray() as Element[]);
+  for (const el of blocks) {
     const ctx = findContextRange(combinedText(el), fragments);
     if (ctx) {
       hits.push({ el, context: ctx });
-      hitSet.add(el);
     }
   }
-  // En içteki blokları tercih et (ör. div > p durumunda p)
-  return hits.filter(({ el }) => {
-    const descendants = $(el).find(BLOCK_SELECTOR).toArray() as Element[];
-    return !descendants.some((d) => hitSet.has(d));
-  });
+  // Bağlam tek paragraf içinde bulunmalı; üst bloklar farklı paragrafları birleştirmesin.
+  return hits.filter(
+    ({ el }) => $(el).find(CONTEXT_BLOCK_SELECTOR).length === 0
+  );
 }
 
 /**
@@ -258,7 +274,8 @@ function replaceInBlock(
   el: Element,
   mevcutHali: string,
   onerilenDuzeltme: string,
-  context?: Range
+  context?: Range,
+  requireContext = false
 ): boolean {
   const nodes = collectTextNodes(el);
   if (nodes.length === 0) return false;
@@ -271,9 +288,11 @@ function replaceInBlock(
   }
 
   // Önce bağlam aralığı içinde, yoksa blok içindeki ilk eşleşme
+  const contextualRange =
+    context && findNormalizedRange(combined, mevcutHali, context);
   const range =
-    (context && findNormalizedRange(combined, mevcutHali, context)) ||
-    findNormalizedRange(combined, mevcutHali);
+    contextualRange ||
+    (requireContext ? null : findNormalizedRange(combined, mevcutHali));
   if (!range || range.start >= range.end) return false;
   // Hedef dilim zaten önerilen hâldeyse (ör. ' → ’ tipografik düzeltme) tekrar uygulama: idempotence
   if (combined.slice(range.start, range.end) === onerilenDuzeltme) return false;
@@ -304,6 +323,44 @@ export interface SpineDoc {
   modified: boolean;
 }
 
+function findTargetDoc(spineDocs: SpineDoc[], context: string): SpineDoc | undefined {
+  const fileNames = Array.from(
+    context.matchAll(new RegExp(XHTML_FILE_REFERENCE_SOURCE, 'giu')),
+    ([fileName]) => fileName.replace(/\\/g, '/').replace(/^\.?\//, '').toLowerCase()
+  );
+
+  for (const fileName of fileNames) {
+    const exactMatch = spineDocs.find(
+      (doc) =>
+        doc.path.replace(/\\/g, '/').replace(/^\.?\//, '').toLowerCase() ===
+        fileName
+    );
+    if (exactMatch) return exactMatch;
+
+    const basename = fileName.split('/').pop();
+    const basenameMatches = spineDocs.filter(
+      (doc) =>
+        doc.path.replace(/\\/g, '/').split('/').pop()?.toLowerCase() ===
+        basename
+    );
+    if (basenameMatches.length === 1) return basenameMatches[0];
+  }
+  return undefined;
+}
+
+function getLeafBlocks(doc: SpineDoc): Element[] {
+  return getBlocks(doc.$).filter(
+    (block) => doc.$(block).find(BLOCK_SELECTOR).length === 0
+  );
+}
+
+function countDocOccurrences(doc: SpineDoc, needle: string): number {
+  return getLeafBlocks(doc).reduce(
+    (total, block) => total + countNormalizedOccurrences(combinedText(block), needle),
+    0
+  );
+}
+
 export function applyFixToSpineDocs(
   spineDocs: SpineDoc[],
   bulunduguYerRaw: string,
@@ -315,11 +372,63 @@ export function applyFixToSpineDocs(
   const fragments = splitContextFragments(escapeXmlText(bulunduguYerRaw));
   const mevcutHali = escapeXmlText(mevcutHaliRaw);
   const onerilenDuzeltme = escapeXmlText(onerilenDuzeltmeRaw);
+  const targetDoc = findTargetDoc(spineDocs, bulunduguYerRaw);
+  const docsToSearch = targetDoc ? [targetDoc] : spineDocs;
+  const totalOccurrences = docsToSearch.reduce(
+    (total, doc) => total + countDocOccurrences(doc, mevcutHali),
+    0
+  );
+  const requireContext =
+    options.replaceAllForbidden === true || totalOccurrences > 1;
+
+  if (requireContext) {
+    const anchoredHits: Array<{
+      doc: SpineDoc;
+      el: Element;
+      context: Range;
+      occurrences: number;
+    }> = [];
+    for (const doc of docsToSearch) {
+      for (const { el, context } of findContextBlocks(doc.$, fragments)) {
+        const occurrences = countNormalizedOccurrences(
+          combinedText(el),
+          mevcutHali,
+          context
+        );
+        if (occurrences > 0) {
+          anchoredHits.push({ doc, el, context, occurrences });
+        }
+      }
+    }
+
+    if (
+      anchoredHits.length === 1 &&
+      anchoredHits[0].occurrences === 1 &&
+      replaceInBlock(
+        anchoredHits[0].el,
+        mevcutHali,
+        onerilenDuzeltme,
+        anchoredHits[0].context,
+        true
+      )
+    ) {
+      const { doc, el } = anchoredHits[0];
+      doc.modified = true;
+      return {
+        matched: true,
+        dosyaAdi: doc.path,
+        baglam: combinedText(el).replace(/\s+/g, ' ').trim(),
+        strategy: 'context',
+      };
+    }
+
+    return { matched: false };
+  }
 
   let anyContextFound = false;
 
   // 1. Bağlam (bulunduguYer) eşleşen bloklarda ara
-  for (const doc of spineDocs) {
+  for (const doc of docsToSearch) {
     for (const { el, context } of findContextBlocks(doc.$, fragments)) {
       anyContextFound = true;
       if (replaceInBlock(el, mevcutHali, onerilenDuzeltme, context)) {
@@ -335,17 +444,15 @@ export function applyFixToSpineDocs(
   }
 
   // 2. Global fallback: bağlam hiç bulunamadıysa ve Replace All yasağı yoksa
-  if (anyContextFound || options.replaceAllForbidden) {
+  if (anyContextFound) {
     return { matched: false };
   }
 
   let total = 0;
   let firstHit: { doc: SpineDoc; el: Element } | null = null;
-  for (const doc of spineDocs) {
+  for (const doc of docsToSearch) {
     // Yaprak bloklar: iç içe div > p durumunda çift sayımı önler
-    const blocks = getBlocks(doc.$);
-    const leaves = blocks.filter((b) => doc.$(b).find(BLOCK_SELECTOR).length === 0);
-    for (const el of leaves) {
+    for (const el of getLeafBlocks(doc)) {
       const c = countNormalizedOccurrences(combinedText(el), mevcutHali);
       if (c > 0) {
         total += c;
